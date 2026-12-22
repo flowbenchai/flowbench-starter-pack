@@ -1,0 +1,392 @@
+{
+  "name": "FlowBench Video Pack Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## FlowBench Video Pack Generator\n1. Open **OpenRouter Chat Model** and select/create your OpenRouter credential + the free Nemotron model you already use.\n2. Click **Test workflow**, open the form URL, submit.\n3. Result lands in **READY - Upload Pack** (QA PASS) or **NEEDS FIXES** (QA FAIL).\nKeep workflow inactive - run it manually. Nothing is posted or saved anywhere automatically.",
+        "height": 220,
+        "width": 420,
+        "color": 4
+      },
+      "id": "0d7b0bc2-ce1e-4c97-bbc6-297a4dc8aefe",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "FlowBench Video Pack Generator",
+        "formDescription": "Tool details in, QA-checked upload pack out. Paste only verified facts in the source pack.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "tool_name",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "Systeme.io"
+            },
+            {
+              "fieldLabel": "what_it_does",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "Free lead magnet and email funnel builder"
+            },
+            {
+              "fieldLabel": "affiliate_link",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "https://flowbenchai.pages.dev/go/systeme"
+            },
+            {
+              "fieldLabel": "verified_source_pack",
+              "fieldType": "textarea",
+              "requiredField": true,
+              "placeholder": "Paste the verified facts only - prices, limits, what was actually built, forbidden claims"
+            },
+            {
+              "fieldLabel": "last_10_titles",
+              "fieldType": "textarea",
+              "requiredField": false,
+              "placeholder": "One title per line, or NONE YET"
+            },
+            {
+              "fieldLabel": "draft_script_or_transcript",
+              "fieldType": "textarea",
+              "requiredField": false,
+              "placeholder": "Optional: paste your script/transcript. Leave blank and the generator drafts an outline to QA instead."
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Generate + QA my pack"
+        }
+      },
+      "id": "c7c34ca8-70b8-4565-9d40-fd003bcfcdeb",
+      "name": "Start: Video Details",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -560,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nconst prompt = `You write YouTube upload packs for FlowBench AI (@GetFlowBenchAI), a B2B AI/no-code workflow channel. Plain English, no hype, no AI cliches (no \"delve\", \"game-changer\", \"unlock the power of\", \"in today's landscape\").\n\nTOOL: ${j.tool_name}\nWHAT IT DOES: ${j.what_it_does}\nAFFILIATE LINK: ${j.affiliate_link}\nLAST 10 TITLES: ${j.last_10_titles || 'NONE YET - first video'}\n\nVERIFIED SOURCE PACK (the ONLY facts you may use - never invent prices, limits, percentages or features; write [CHECK THIS] for anything not in here):\n${j.verified_source_pack}\n\n${j.draft_script_or_transcript ? 'DRAFT SCRIPT/TRANSCRIPT PROVIDED BY CREATOR:\\n' + j.draft_script_or_transcript : 'No script provided - draft a spoken script outline.'}\n\nRules:\n- Description line 1 or 2 MUST contain: #Affiliate Disclosure: I may earn a commission if you sign up through my link, at no extra cost to you.\n- Script/outline MUST include that same disclosure spoken near the start.\n- No income claims, no fake testimonials, no guaranteed results.\n- Title <= 100 characters, no angle brackets, not a keyword-swap copy of a previous title.\n- Include the affiliate link in the description.\n\nOutput ONLY valid JSON, no markdown fences:\n{\"titles\":[\"5 title options\"],\"chosen_title\":\"best one\",\"hook_first_15_seconds\":\"...\",\"description\":\"full description with disclosure in first 2 lines\",\"pinned_comment\":\"...\",\"shorts_ideas\":[\"3 ideas\"],\"script\":\"full draft script or detailed outline including spoken disclosure\"}`;\nreturn [{ json: { ...j, generator_prompt: prompt } }];"
+      },
+      "id": "50a783ee-860e-4f71-8063-4c3b7b8a2eb2",
+      "name": "Build Generator Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -300,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.generator_prompt }}",
+        "options": {
+          "systemMessage": "You are a strict, plain-English YouTube producer. Output only the JSON requested."
+        }
+      },
+      "id": "d0850da0-b3db-4f8f-b07d-f277a485836b",
+      "name": "Video Pack Generator",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -40,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const form = $('Start: Video Details').first().json;\nlet raw = String($input.first().json.output || '');\nraw = raw.replace(/```json|```/g, '').trim();\nconst s = raw.indexOf('{'), e = raw.lastIndexOf('}');\nlet pack = {};\ntry { pack = JSON.parse(raw.slice(s, e + 1)); } catch (err) { pack = { chosen_title: '', description: '', script: raw, parse_error: String(err) }; }\nconst qaPrompt = `Act as a strict YouTube monetization compliance and factual QA auditor. Compare the DRAFT against the VERIFIED SOURCE PACK and LAST 10 TITLES. If a claim is not supported by the source pack, flag it. Do not invent facts. Output ONLY valid JSON, no markdown fences.\n\nVERIFIED SOURCE PACK:\n${form.verified_source_pack}\n\nLAST 10 CHANNEL TITLES:\n${form.last_10_titles || 'NONE YET - first video. Judge only whether the title is generic keyword-stuffing.'}\n\nDRAFT TITLE: ${pack.chosen_title || ''}\nDRAFT DESCRIPTION:\n${pack.description || ''}\nDRAFT SCRIPT:\n${pack.script || ''}\n\nRun 5 checks:\n1. FACTUAL GROUNDING: flag any dollar amount, limit, percentage or feature claim not matching the source pack. Label [VERIFY], quote the claim.\n2. ANTI-TEMPLATE: flag FAIL if title/hook is a repetitive keyword-swap of the last 10 titles; suggest a fresher angle.\n3. DISCLOSURE: (a) spoken affiliate disclosure in script, (b) \"#Affiliate / Disclosure\" within first 2 description lines.\n4. METADATA: title <= 100 characters, zero angle brackets or control characters. Report exact character count.\n5. AI CLICHE SCAN: list robotic filler phrases with plain-English replacements.\n\nPASS only if all 5 pass.\nOutput ONLY: {\"overall_verdict\":\"PASS or FAIL\",\"checks\":{\"factual_grounding\":{\"status\":\"PASS or FAIL\",\"mismatches\":[{\"claim\":\"...\",\"label\":\"[VERIFY]\",\"source_pack_says\":\"...\"}]},\"anti_template\":{\"status\":\"PASS or FAIL\",\"reason\":\"...\",\"fresher_angle\":null},\"disclosure_compliance\":{\"status\":\"PASS or FAIL\",\"spoken_disclosure_found\":true,\"description_disclosure_first_2_lines\":true},\"metadata_sanitization\":{\"status\":\"PASS or FAIL\",\"title_character_count\":0,\"angle_brackets_found\":false},\"ai_cliche_scan\":{\"status\":\"PASS or FAIL\",\"phrases\":[{\"phrase\":\"...\",\"replacement\":\"...\"}]}},\"blocking_fixes\":[\"...\"]}`;\nreturn [{ json: { ...form, pack, title: pack.chosen_title || '', description: pack.description || '', transcript: pack.script || '', qa_prompt: qaPrompt } }];"
+      },
+      "id": "2d96b8f4-aa66-444f-b35b-ffcccd88883e",
+      "name": "Parse Pack + Build QA Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.qa_prompt }}",
+        "options": {
+          "systemMessage": "You are a strict QA auditor. Output only the JSON requested."
+        }
+      },
+      "id": "6c3cee90-2bbd-4a55-86cd-1499c40b8984",
+      "name": "QA Auditor",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Parse Pack + Build QA Prompt').first().json;\nlet raw = String($input.first().json.output || '');\nraw = raw.replace(/```json|```/g, '').trim();\nconst s = raw.indexOf('{'), e = raw.lastIndexOf('}');\nlet qa = {};\ntry { qa = JSON.parse(raw.slice(s, e + 1)); } catch (err) { qa = { overall_verdict: 'FAIL', blocking_fixes: ['QA output was not valid JSON - re-run or check manually', String(err)], raw_qa_output: raw }; }\nconst p = prev.pack || {};\nconst uploadPack = [\n  'TITLE: ' + (p.chosen_title || ''),\n  '', 'OTHER TITLE OPTIONS:', ...((p.titles || []).map(t => '- ' + t)),\n  '', 'HOOK (first 15s): ' + (p.hook_first_15_seconds || ''),\n  '', 'DESCRIPTION:', p.description || '',\n  '', 'PINNED COMMENT:', p.pinned_comment || '',\n  '', 'SHORTS IDEAS:', ...((p.shorts_ideas || []).map(t => '- ' + t)),\n  '', 'SCRIPT / OUTLINE:', p.script || ''\n].join('\\n');\nreturn [{ json: { tool_name: prev.tool_name, qa_verdict: String(qa.overall_verdict || 'FAIL').toUpperCase(), blocking_fixes: qa.blocking_fixes || [], qa_report: qa, upload_pack: uploadPack, title: p.chosen_title || '', description: p.description || '' } }];"
+      },
+      "id": "ce4906b4-16a0-4e97-a7a8-19c85c740bfb",
+      "name": "Parse QA Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e210f227-1dc2-4350-a939-d11de57dfae8",
+              "leftValue": "={{ $json.qa_verdict }}",
+              "rightValue": "PASS",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "02dfac9e-978d-4a3d-a96d-06d1f6f05311",
+      "name": "QA Passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1000,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "62d959a2-3e00-4406-aa28-022ccb0128f5",
+              "name": "status",
+              "value": "QA PASS - ready to use. Copy upload_pack below.",
+              "type": "string"
+            },
+            {
+              "id": "7b194519-6246-4ec4-afd0-15e59141d15d",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "3c6e884a-17ef-42d0-b24c-2387f50b9e71",
+              "name": "upload_pack",
+              "value": "={{ $json.upload_pack }}",
+              "type": "string"
+            },
+            {
+              "id": "57a79a69-9610-4057-85b1-830c6e9a9c09",
+              "name": "qa_report",
+              "value": "={{ JSON.stringify($json.qa_report, null, 2) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e05ac6e6-39c0-4fdf-9e46-14dc6fb5a39d",
+      "name": "READY - Upload Pack",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1260,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7e2d8c7f-9340-49cf-b210-c78a271884be",
+              "name": "status",
+              "value": "QA FAIL - fix blocking_fixes, then re-run. Do not upload yet.",
+              "type": "string"
+            },
+            {
+              "id": "b61b7e02-2bc0-46ee-8f7e-9d0d308516d3",
+              "name": "blocking_fixes",
+              "value": "={{ ($json.blocking_fixes || []).join('\\n') }}",
+              "type": "string"
+            },
+            {
+              "id": "725413d6-4a0c-4748-b26b-b1294a5c724b",
+              "name": "upload_pack_draft",
+              "value": "={{ $json.upload_pack }}",
+              "type": "string"
+            },
+            {
+              "id": "e2b1af88-d7ad-4461-a6f0-3fe47bb80391",
+              "name": "qa_report",
+              "value": "={{ JSON.stringify($json.qa_report, null, 2) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a9597533-7985-4422-b1ce-8d725724b27f",
+      "name": "NEEDS FIXES",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1260,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "model": "REPLACE_WITH_YOUR_FREE_NEMOTRON_MODEL",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "2ddffe8e-0d12-4a5e-bff2-98cc07ae182a",
+      "name": "OpenRouter Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        220,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Start: Video Details": {
+      "main": [
+        [
+          {
+            "node": "Build Generator Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Generator Prompt": {
+      "main": [
+        [
+          {
+            "node": "Video Pack Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video Pack Generator": {
+      "main": [
+        [
+          {
+            "node": "Parse Pack + Build QA Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Pack + Build QA Prompt": {
+      "main": [
+        [
+          {
+            "node": "QA Auditor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QA Auditor": {
+      "main": [
+        [
+          {
+            "node": "Parse QA Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse QA Result": {
+      "main": [
+        [
+          {
+            "node": "QA Passed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QA Passed?": {
+      "main": [
+        [
+          {
+            "node": "READY - Upload Pack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NEEDS FIXES",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Video Pack Generator",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "QA Auditor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Brief-to-Deck Outline Pipeline",
+  "format": "Workflow blueprint (Make + Gamma)",
+  "version": "1.0",
+  "description": "Turn a short client intake brief into a clean Gamma presentation outline.",
+  "steps": [
+    {
+      "step": 1,
+      "tool": "Make",
+      "action": "Trigger: new brief submitted (form/webhook)"
+    },
+    {
+      "step": 2,
+      "tool": "AI",
+      "action": "Expand the brief into a 8-10 slide outline: problem, stakes, solution, proof, plan, CTA"
+    },
+    {
+      "step": 3,
+      "tool": "Gamma",
+      "action": "Generate the deck from the outline, apply brand theme"
+    },
+    {
+      "step": 4,
+      "tool": "Make",
+      "action": "Send the deck link back to the requester"
+    }
+  ],
+  "outline_prompt": "Turn this brief into a slide outline. One idea per slide. Headlines must be claims, not topics. End with a single clear call to action."
+}
